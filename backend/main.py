@@ -1,0 +1,24 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from database.connection import client
+from routes.news import router as news_router
+
+app = FastAPI(title="PulseWire AI Backend", version="0.1.0")
+
+# Allow React frontend (Vite default port 5173) to communicate with FastAPI
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(news_router)
+
+
+@app.get("/health")
+def health_check():
+    """Verifies FastAPI and MongoDB Atlas connectivity."""
+    client.admin.command("ping")
+    return {"status": "ok", "database": "connected"}
