@@ -20,3 +20,6 @@ raw_news_collection = db["raw_news"]
 raw_news_collection.create_index("link", unique=True)
 
 research_collection = db["research_reports"]
+
+workflows_collection = db["workflows"]
+articles_collection = db["articles"]
