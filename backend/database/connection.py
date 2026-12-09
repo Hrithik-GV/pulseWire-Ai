@@ -18,3 +18,5 @@ raw_news_collection = db["raw_news"]
 
 # Prevent duplicate articles by enforcing a unique index on 'link'
 raw_news_collection.create_index("link", unique=True)
+
+research_collection = db["research_reports"]

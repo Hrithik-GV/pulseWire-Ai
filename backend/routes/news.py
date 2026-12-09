@@ -1,9 +1,10 @@
-from fastapi import APIRouter
-from database.connection import raw_news_collection
+from datetime import datetime, timezone
+from fastapi import APIRouter, HTTPException
+from database.connection import raw_news_collection, research_collection
 from services.news_collector import fetch_and_store_news
+from agents.research import run_research_agent
 
 router = APIRouter(prefix="/api/news", tags=["News"])
-
 
 @router.post("/fetch")
 def trigger_news_fetch():
@@ -24,3 +25,30 @@ def get_all_news(limit: int = 20):
         .limit(limit)
     )
     return {"count": len(articles), "articles": articles}
+
+
+@router.post("/research")
+def research_latest_article():
+    """Picks one 'collected' article from MongoDB, runs the Research Agent, and saves the report."""
+    article = raw_news_collection.find_one({"status": "collected"})
+    if not article:
+        raise HTTPException(status_code=404, detail="No unprocessed articles found. Run /fetch first.")
+
+    report_text = run_research_agent(article)
+
+    report_doc = {
+        "article_title": article["title"],
+        "source_url": article["link"],
+        "source_name": article["source"],
+        "research_brief": report_text,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+    research_collection.insert_one(report_doc)
+    raw_news_collection.update_one({"_id": article["_id"]}, {"$set": {"status": "researched"}})
+
+    return {
+        "message": "Research completed",
+        "article_title": article["title"],
+        "research_brief": report_text,
+    }
