@@ -3,6 +3,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from database.connection import client
 from routes.news import router as news_router
 from routes.workflows import router as workflow_router
+from routes.publishing import router as publishing_router
+
 
 app = FastAPI(title="PulseWire AI Backend", version="0.1.0")
 
@@ -17,7 +19,7 @@ app.add_middleware(
 
 app.include_router(news_router)
 app.include_router(workflow_router)
-
+app.include_router(publishing_router)
 @app.get("/health")
 def health_check():
     """Verifies FastAPI and MongoDB Atlas connectivity."""

@@ -23,3 +23,5 @@ research_collection = db["research_reports"]
 
 workflows_collection = db["workflows"]
 articles_collection = db["articles"]
+
+publish_logs_collection = db["publish_logs"]
