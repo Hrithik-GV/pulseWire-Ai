@@ -11,7 +11,10 @@ app = FastAPI(title="PulseWire AI Backend", version="0.1.0")
 # Allow React frontend (Vite default port 5173) to communicate with FastAPI
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -25,3 +28,9 @@ def health_check():
     """Verifies FastAPI and MongoDB Atlas connectivity."""
     client.admin.command("ping")
     return {"status": "ok", "database": "connected"}
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)
