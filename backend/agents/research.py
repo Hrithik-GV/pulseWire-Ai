@@ -1,9 +1,8 @@
 from crewai import Agent, Task, Crew
-from services.llm_service import get_gemini_llm
+from services.llm_service import run_with_gemini_fallback
 
-def run_research_agent(article: dict) -> str:
-    llm = get_gemini_llm()
 
+def _execute_research_with_llm(article: dict, llm) -> str:
     researcher = Agent(
         role="Senior News Research Analyst",
         goal="Analyze raw news items and produce a clear, source-backed research brief.",
@@ -43,3 +42,9 @@ def run_research_agent(article: dict) -> str:
 
     result = crew.kickoff()
     return str(result)
+
+
+def run_research_agent(article: dict) -> str:
+    return run_with_gemini_fallback(
+        lambda llm: _execute_research_with_llm(article, llm)
+    )

@@ -1,10 +1,9 @@
 from crewai import Agent, Task, Crew, Process
-from services.llm_service import get_gemini_llm
+from services.llm_service import run_with_gemini_fallback
 from models.workflow_models import NewsroomOutput
 
 
-def run_newsroom_workflow(article: dict) -> dict:
-    llm = get_gemini_llm()
+def _execute_newsroom_with_llm(article: dict, llm) -> dict:
 
     # 1. Planner Agent
     planner = Agent(
@@ -118,3 +117,9 @@ def run_newsroom_workflow(article: dict) -> dict:
 
     result = crew.kickoff()
     return result.pydantic.model_dump()
+
+
+def run_newsroom_workflow(article: dict) -> dict:
+    return run_with_gemini_fallback(
+        lambda llm: _execute_newsroom_with_llm(article, llm)
+    )

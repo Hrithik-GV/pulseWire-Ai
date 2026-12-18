@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException
 from database.connection import raw_news_collection, research_collection
 from services.news_collector import fetch_and_store_news
+from services.llm_service import is_transient_gemini_error
 from agents.research import run_research_agent
 
 router = APIRouter(prefix="/api/news", tags=["News"])
@@ -34,7 +35,15 @@ def research_latest_article():
     if not article:
         raise HTTPException(status_code=404, detail="No unprocessed articles found. Run /fetch first.")
 
-    report_text = run_research_agent(article)
+    try:
+        report_text = run_research_agent(article)
+    except Exception as exc:
+        if is_transient_gemini_error(exc):
+            raise HTTPException(
+                status_code=503,
+                detail="Gemini models are temporarily experiencing high demand. Please retry shortly.",
+            ) from exc
+        raise
 
     report_doc = {
         "article_title": article["title"],
