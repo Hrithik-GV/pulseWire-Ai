@@ -2,215 +2,184 @@
 
 ### Autonomous Multi-Agent AI Newsroom
 
-PulseWire AI is an AI-powered newsroom concept that uses specialized
-agents to collect news, compare information across sources, generate
-articles, and prepare content for publishing on connected platforms.
-
-> **Project status:** Under development. This README describes the
-> proposed design. Update it as features are implemented and tested.
+PulseWire AI is an autonomous multi-agent AI newsroom that collects news from RSS feeds, runs a sequential 5-agent CrewAI pipeline powered by Google Gemini, enforces human-in-the-loop editorial review, and publishes approved stories to Telegram and Discord from a Neo-Brutalism React dashboard.
 
 ## Table of Contents
 
--   [Problem](#problem)
--   [Solution](#solution)
--   [Features](#planned-features)
--   [Workflow](#workflow)
--   [AI Agents](#ai-agents)
--   [Technology Stack](#technology-stack)
--   [Project Structure](#project-structure)
--   [Getting Started](#getting-started)
--   [Environment Variables](#environment-variables)
--   [Roadmap](#development-roadmap)
--   [Reliability](#reliability-and-editorial-controls)
--   [Future Scope](#future-scope)
+- [Overview](#overview)
+- [Features](#features)
+- [Workflow](#workflow)
+- [AI Agents](#ai-agents)
+- [Technology Stack](#technology-stack)
+- [Project Structure](#project-structure)
+- [Getting Started](#getting-started)
+- [Environment Variables](#environment-variables)
+- [API Endpoints](#api-endpoints)
+- [Reliability and Editorial Controls](#reliability-and-editorial-controls)
+- [Future Scope](#future-scope)
+- [Contributing](#contributing)
+- [License](#license)
 
-## Problem
+## Overview
 
-News production involves several manual steps: collecting information,
-checking claims, writing articles, and publishing content on different
-platforms. Information is spread across multiple sources, and preparing
-updates for different platforms takes additional time and effort.
+News production involves several manual steps: collecting source updates, cross-checking claims, writing articles, and formatting platform-specific posts. PulseWire AI coordinates these stages in an observable FastAPI + MongoDB + CrewAI pipeline paired with a live dashboard for triggering collection, monitoring agent runs, reviewing fact-check notes, approving articles, and auditing publish history.
 
-## Solution
+## Features
 
-PulseWire AI aims to bring these steps into one observable workflow. A
-news trigger starts a sequence of specialized AI agents. The system
-gathers source information, compares claims, generates an article, and
-prepares platform-specific posts. A dashboard is planned to show agent
-activity, sources, workflow progress, and publishing status.
-
-## Planned Features
-
--   Automated news collection from RSS feeds and other configured
-    sources.
--   Research using multiple online sources.
--   Cross-source fact-checking assistance and conflict identification.
--   AI-generated headlines, summaries, and articles.
--   Specialized agents coordinated in a single workflow.
--   Publishing integrations for Telegram and Discord, with X as an
-    optional integration.
--   Dashboard for workflow monitoring, source visibility, and publishing
-    history.
--   Asynchronous workflow execution.
+- **RSS News Collection:** Pulls articles from configured RSS feeds (BBC World and TechCrunch by default) via `feedparser` and stores deduplicated items in MongoDB using a unique `link` index.
+- **Standalone Research Endpoint:** Supports running the Research Agent on demand (`POST /api/news/research`) and persisting reports to MongoDB.
+- **5-Agent Sequential Newsroom Pipeline:** Orchestrates Planner, Research, Fact-Checking, Writer, and Social Media agents asynchronously via FastAPI `BackgroundTasks` and CrewAI, producing structured `NewsroomOutput` documents.
+- **Human-in-the-Loop Approval:** Newly generated articles are saved with `approval_status: "pending_review"` and `published: false` until reviewed and approved from the dashboard.
+- **Multi-Channel Publishing:** Dispatches approved posts to Telegram (Bot API) and Discord (Webhooks), recording per-channel delivery results (`published`, `skipped`, or `failed`) in `publish_logs`.
+- **Neo-Brutalism Dashboard:** Modular React + Vite UI featuring live 8-second polling, independent action loading states, error boundary protection, and five views (`Dashboard`, `News & Sources`, `Agent Workflow`, `Articles & Publish`, and `Publish History`).
 
 ## Workflow
 
-``` text
-News Trigger
-(Manual / Scheduled / Detected Event)
+```text
+RSS Feeds (BBC World, TechCrunch)
           |
           v
-     Planner Agent
+  POST /api/news/fetch  ---> MongoDB (raw_news)
           |
           v
-     Research Agent
+  POST /api/workflows/run (FastAPI BackgroundTasks)
           |
           v
-  Fact-Checking Agent
+     1. Planner Agent          (Newsroom Managing Editor)
           |
           v
-      Writer Agent
+     2. Research Agent         (Senior News Research Analyst)
           |
           v
-  Social Media Agent
+     3. Fact-Checking Agent    (Editorial Fact-Checker)
           |
           v
-  Publishing Service
-   /       |       \\
-Telegram Discord   X*
+     4. Writer Agent           (Senior News Journalist)
           |
           v
- Dashboard and Workflow Records
-
-*X integration depends on API access, pricing, and platform rules.
+     5. Social Media Agent     (Social Media Distribution Editor -> NewsroomOutput)
+          |
+          v
+  MongoDB (articles: pending_review)
+          |
+          v
+  Human Approval (POST /api/publish/{workflow_id})
+       /         \
+  Telegram      Discord
+       \         /
+          v
+  MongoDB (publish_logs) + Dashboard History
 ```
 
 ## AI Agents
 
-  -----------------------------------------------------------------------
-  Agent                               Responsibility
-  ----------------------------------- -----------------------------------
-  Planner Agent                       Understands the trigger, plans the
-                                      work, and coordinates the workflow.
-
-  Research Agent                      Collects relevant information and
-                                      source details from multiple
-                                      sources.
-
-  Fact-Checking Agent                 Compares claims and identifies
-                                      conflicts, missing evidence, and
-                                      uncertainty.
-
-  Writer Agent                        Generates a structured article
-                                      using research and verification
-                                      results.
-
-  Social Media Agent                  Converts the article into
-                                      platform-specific posts and
-                                      prepares them for publishing.
-  -----------------------------------------------------------------------
+| Agent | Role in `news_workflow.py` | Responsibility |
+| --- | --- | --- |
+| **Planner Agent** | Newsroom Managing Editor | Defines the editorial angle and 3 key questions from the incoming news trigger. |
+| **Research Agent** | Senior News Research Analyst | Extracts core facts, entities, timeline details, and exact source attribution while preserving the source URL. |
+| **Fact-Checking Agent** | Editorial Fact-Checker | Audits claims, separates single-source claims from established facts, and flags missing evidence or uncertainties. |
+| **Writer Agent** | Senior News Journalist | Drafts the headline, summary, and full Markdown article grounded strictly in verified research and fact-check notes. |
+| **Social Media Agent** | Social Media Distribution Editor | Packages platform-specific Telegram and Discord drafts into the structured `NewsroomOutput` Pydantic model. |
 
 ## Technology Stack
 
-The following is the proposed stack; final choices may change during
-development.
-
-  -----------------------------------------------------------------------
-  Layer                   Technology              Purpose
-  ----------------------- ----------------------- -----------------------
-  Frontend                React, Vite             Web application and
-                                                  dashboard
-
-  Styling                 Tailwind CSS            UI styling
-
-  Backend                 Python, FastAPI         APIs and workflow
-                                                  coordination
-
-  Agent framework         CrewAI                  Multi-agent
-                                                  orchestration
-
-  LLM                     Gemini API              Research synthesis and
-                                                  content generation
-
-  Database                MongoDB Atlas           Workflow, source,
-                                                  article, and publishing
-                                                  records
-
-  News collection         RSS feeds, news APIs,   News discovery
-                          web search              
-
-  Publishing              Telegram Bot API,       Content distribution
-                          Discord Webhooks, X API 
-  -----------------------------------------------------------------------
-
-Check current model availability, API pricing, quotas, and platform
-policies before choosing services.
+| Layer | Technology | Purpose |
+| --- | --- | --- |
+| **Frontend** | React 19, Vite, React Router | Web application and newsroom dashboard |
+| **Styling & UI** | Tailwind CSS v4, `@base-ui/react`, Lucide React | Neo-Brutalism design system, cards, badges, and toasts |
+| **HTTP Client** | Axios | API service layer and resilient `Promise.allSettled` polling |
+| **Backend** | Python, FastAPI, Uvicorn | REST APIs and background workflow execution |
+| **Agent Framework** | CrewAI, Pydantic | Sequential multi-agent orchestration and structured output |
+| **LLM** | Google Gemini API (via CrewAI `LLM`) | Research synthesis, fact-checking, writing, and social packaging |
+| **Database** | MongoDB Atlas (`pymongo`, `certifi`) | Storage for `raw_news`, `research_reports`, `workflows`, `articles`, and `publish_logs` |
+| **News Collection** | `feedparser` | RSS feed ingestion |
+| **Publishing** | `httpx`, Telegram Bot API, Discord Webhooks | Outbound content distribution |
 
 ## Project Structure
 
-``` text
-PulseWire-AI/
+```text
+pulseWire-AI/
+├── backend/
+│   ├── agents/
+│   │   └── research.py              # Standalone research agent runner
+│   ├── app/
+│   │   └── __init__.py              # Uvicorn compatibility export (app, main)
+│   ├── database/
+│   │   └── connection.py            # MongoDB Atlas client, collections, and unique link index
+│   ├── models/
+│   │   └── workflow_models.py       # NewsroomOutput Pydantic schema
+│   ├── routes/
+│   │   ├── news.py                  # /api/news endpoints (fetch, list, research)
+│   │   ├── workflows.py             # /api/workflows endpoints (run, list, articles)
+│   │   └── publishing.py            # /api/publish endpoints (publish, logs)
+│   ├── services/
+│   │   ├── llm_service.py           # Gemini LLM configuration
+│   │   ├── news_collector.py        # RSS feedparser ingestion service
+│   │   └── publishing.py            # Telegram & Discord dispatchers
+│   ├── workflows/
+│   │   └── news_workflow.py         # 5-agent sequential CrewAI pipeline
+│   ├── main.py                      # FastAPI app, CORS, router registration, /health
+│   └── requirements.txt
 ├── frontend/
 │   ├── src/
 │   │   ├── components/
-│   │   ├── pages/
-│   │   ├── services/
+│   │   │   ├── newsroom/
+│   │   │   │   ├── ArticlesTab.jsx
+│   │   │   │   ├── DashboardOverview.jsx
+│   │   │   │   ├── NewsFeedTab.jsx
+│   │   │   │   ├── PublishLogsTab.jsx
+│   │   │   │   ├── SidebarNav.jsx
+│   │   │   │   ├── TopActionBar.jsx
+│   │   │   │   └── WorkflowsTab.jsx
+│   │   │   ├── ui/                  # Neo-Brutalism UI primitives
+│   │   │   └── ErrorBoundary.jsx
 │   │   ├── hooks/
-│   │   └── App.jsx
-│   └── package.json
-├── backend/
-│   ├── agents/
-│   │   ├── planner.py
-│   │   ├── research.py
-│   │   ├── fact_checker.py
-│   │   ├── writer.py
-│   │   └── social_media.py
-│   ├── workflows/
-│   │   └── news_workflow.py
-│   ├── services/
-│   │   ├── news_collector.py
-│   │   ├── publishing.py
-│   │   └── llm_service.py
-│   ├── routes/
-│   ├── database/
-│   ├── models/
-│   ├── config/
-│   ├── main.py
-│   └── requirements.txt
+│   │   │   ├── use-mobile.js
+│   │   │   └── useNewsroomData.js   # Dashboard polling, error handling, action states
+│   │   ├── lib/
+│   │   │   ├── newsroom.js          # Navigation, error parsing, URL/HTML/publish helpers
+│   │   │   └── utils.js
+│   │   ├── services/
+│   │   │   └── api.js               # Axios client and dashboard snapshot fetcher
+│   │   ├── App.jsx
+│   │   ├── index.css                # Neo-Brutalism theme variables & Quantico font
+│   │   └── main.jsx
+│   ├── .env
+│   ├── package.json
+│   └── vite.config.js
 ├── .gitignore
 └── README.md
 ```
-
-This is a suggested structure. Adjust it to match the actual repository
-as implementation progresses.
 
 ## Getting Started
 
 ### Prerequisites
 
--   Git
--   Node.js and npm
--   Python version supported by the selected dependencies
--   MongoDB Atlas account
--   API key for the selected language model
+- Git
+- Node.js (v18+ recommended) and npm
+- Python 3.11+ (matching `backend/requirements.txt`)
+- MongoDB Atlas connection string
+- Google Gemini API key
+- Optional: Telegram Bot Token & Chat ID, and/or Discord Webhook URL
 
 ### 1. Clone the repository
 
-``` bash
+```bash
 git clone <YOUR_REPOSITORY_URL>
-cd PulseWire-AI
+cd pulseWire-AI
 ```
 
-Replace `<YOUR_REPOSITORY_URL>` with your repository URL.
+### 2. Set up and run the backend
 
-### 2. Set up the backend
-
-``` bash
+```bash
 cd backend
 python -m venv venv
 
-# Windows
-venv\\Scripts\\activate
+# Windows (PowerShell)
+.\venv\Scripts\Activate.ps1
+
+# Windows (CMD)
+venv\Scripts\activate.bat
 
 # macOS / Linux
 source venv/bin/activate
@@ -218,143 +187,100 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Create a `.env` file in the backend folder using the variables below,
-then start the API:
+Create a `backend/.env` file using the [Environment Variables](#environment-variables) section below, then start the API server from inside `backend/`:
 
-``` bash
+```bash
 uvicorn main:app --reload
 ```
 
-Default local API address: `http://127.0.0.1:8000`
+You can also run `python main.py` from `backend/`.
 
-If the application exposes FastAPI's standard documentation route, it
-will be available at `http://127.0.0.1:8000/docs`.
+- API Base URL: `http://127.0.0.1:8000`
+- Health Check: `http://127.0.0.1:8000/health`
+- Interactive API Docs (Swagger): `http://127.0.0.1:8000/docs`
 
-### 3. Set up the frontend
+### 3. Set up and run the frontend
 
-Open another terminal:
+Open a second terminal:
 
-``` bash
+```bash
 cd frontend
 npm install
 npm run dev
 ```
 
-Vite prints the local frontend URL in the terminal.
+Vite starts the dashboard at `http://localhost:5173`.
 
-> These commands assume the folders and configuration files have been
-> created. Actual scripts, ports, and dependencies may differ.
+Available frontend scripts:
+
+- `npm run dev` — start Vite development server
+- `npm run lint` — run `oxlint`
+- `npm run build` — build production bundle into `frontend/dist`
+- `npm run preview` — preview the production build
 
 ## Environment Variables
 
-Example backend `.env` file:
+### Backend (`backend/.env`)
 
-``` env
-GEMINI_API_KEY=
+```env
+# Required
+MONGO_URI=mongodb+srv://<username>:<password>@<cluster-url>/
+GEMINI_API_KEY=your_gemini_api_key
 
-MONGODB_URI=
-DATABASE_NAME=pulsewire_ai
+# Optional (defaults shown)
+DB_NAME=pulsewire_db
+GEMINI_MODEL=gemini/gemini-3.5-flash-lite
 
+# Optional publishing channels (skipped gracefully if unset)
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_CHAT_ID=
-
 DISCORD_WEBHOOK_URL=
-
-# Optional X integration
-X_API_KEY=
-X_API_SECRET=
-X_ACCESS_TOKEN=
-X_ACCESS_TOKEN_SECRET=
-
-FRONTEND_URL=http://localhost:5173
 ```
 
-Only configure variables for integrations you implement. Keep secrets in
-environment variables. Never hardcode credentials or commit `.env` files
-to Git.
+### Frontend (`frontend/.env`)
 
-## Development Roadmap
+```env
+VITE_API_BASE_URL=http://127.0.0.1:8000
+```
 
-  -----------------------------------------------------------------------
-  Phase                   Work                    Milestone
-  ----------------------- ----------------------- -----------------------
-  1\. Setup               React, FastAPI, MongoDB Frontend communicates
-                          connection, dashboard   with backend
-                          shell                   
+> Never commit real credentials or `.env` secrets to Git.
 
-  2\. News collection     Fetch RSS items,        News appears in the
-                          display and store them  dashboard and database
+## API Endpoints
 
-  3\. AI research         Integrate the LLM and   Trigger produces a
-                          build source-backed     research report
-                          research                
-
-  4\. Multi-agent         Implement and connect   Agents pass structured
-  workflow                the five agents         outputs between stages
-
-  5\. Publishing          Telegram, Discord,      Approved content is
-                          optionally X            published
-
-  6\. Monitoring          Agent status, sources,  User can inspect the
-                          articles, logs,         workflow
-                          publishing results      
-
-  7\. Testing and         Test end-to-end flow,   Repeatable working demo
-  deployment              handle failures, deploy 
-  -----------------------------------------------------------------------
-
-### First milestone
-
-Start with a working news collection application before implementing all
-agents:
-
-1.  Set up React and FastAPI.
-2.  Connect the frontend to the backend.
-3.  Fetch news from one RSS feed.
-4.  Display headlines, descriptions, dates, and source links.
-5.  Save collected news in MongoDB Atlas.
-
-Then add AI research and the remaining agents incrementally.
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `GET` | `/health` | Pings MongoDB Atlas and returns backend health status. |
+| `POST` | `/api/news/fetch` | Fetches up to 10 latest items per configured RSS feed and inserts unique articles into `raw_news`. |
+| `GET` | `/api/news/` | Lists the latest collected news items (`limit` defaults to `20`). |
+| `POST` | `/api/news/research` | Picks one `collected` article, runs `run_research_agent`, and saves to `research_reports`. |
+| `POST` | `/api/workflows/run` | Queues the 5-agent CrewAI pipeline in the background for the next `collected` article. |
+| `GET` | `/api/workflows/` | Lists recent workflow runs (`queued`, `running`, `completed`, `failed`). |
+| `GET` | `/api/workflows/articles` | Lists generated articles and Telegram/Discord drafts awaiting review or already published. |
+| `POST` | `/api/publish/{workflow_id}` | Approves an unpublished article, dispatches to Telegram and Discord, and records a publish log. |
+| `GET` | `/api/publish/logs` | Returns recent publishing history and per-channel delivery status. |
 
 ## Reliability and Editorial Controls
 
-AI output should not be treated as proof that a claim is true. The
-system should:
+- **Human approval gate:** Workflows generate drafts in `pending_review` state; external distribution requires explicit approval via the dashboard (`Approve & Publish`).
+- **Source & verification transparency:** Generated articles preserve exact `source_urls`, display `verification_status`, and list `verification_notes` separating confirmed facts from uncertainties.
+- **Deduplication:** `raw_news` enforces a unique MongoDB index on `link`, and `POST /api/publish/{workflow_id}` blocks duplicate publishing once `published` is `True`.
+- **Resilient frontend sync:** Dashboard polling uses `Promise.allSettled`, `AbortController`, request sequence guards, safe URL/HTML sanitization, and per-workflow publish locking.
 
--   Store source URLs and publication dates.
--   Prefer multiple independent and credible sources.
--   Show conflicting reports and uncertainty.
--   Separate supported facts from disputed or unverified claims.
--   Avoid invented citations or source links.
--   Keep human approval before public publishing in the first version.
--   Record workflow stages, agent outputs, errors, and publishing
-    results.
--   Prevent duplicate posts and handle API rate limits.
--   Indicate when available evidence is insufficient.
-
-PulseWire AI provides fact-checking assistance and cross-source
-comparison; it cannot guarantee that every claim is true.
+> AI-generated fact-check notes assist editorial review and do not guarantee that every claim is true.
 
 ## Future Scope
 
--   Multilingual news generation.
--   Personalized news distribution.
--   Improved claim verification and misinformation detection.
--   Agent performance metrics, detailed logs, and failure alerts.
--   More news-source and publishing integrations.
--   Improved event detection and workflow analytics.
+- Configurable RSS feeds and additional news/search sources via UI or database
+- X (Twitter) publishing integration
+- Multilingual news generation and scheduled/automated triggers
+- End-to-end automated test suite and production deployment configuration
 
 ## Contributing
 
-This is a college mini project under development. Suggestions and
-contributions are welcome.
-
-1.  Create a branch for your changes.
-2.  Make focused updates.
-3.  Test the affected functionality.
-4.  Submit a pull request with a clear description.
+1. Create a branch for your changes.
+2. Make focused updates and verify with `npm run lint` / `npm run build` (frontend) and API health/endpoint checks (backend).
+3. Submit a pull request with a clear description.
 
 ## License
 
-A license has not yet been selected. Add a `LICENSE` file before
-distributing or reusing the project publicly.
+A license has not yet been selected. Add a `LICENSE` file before distributing or reusing the project publicly.
