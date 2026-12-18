@@ -45,6 +45,7 @@ export function DashboardOverview({
       label: 'Collected News',
       value: news.length,
       badge: 'RSS Items',
+      cardBg: 'bg-blue-100',
       accent: 'bg-[var(--chart-1)] text-black',
       icon: Newspaper,
       targetTab: 'news',
@@ -53,6 +54,7 @@ export function DashboardOverview({
       label: 'Workflow Runs',
       value: workflows.length,
       badge: 'Agent Executions',
+      cardBg: 'bg-yellow-100',
       accent: 'bg-[var(--chart-3)] text-black',
       icon: RefreshCw,
       targetTab: 'workflows',
@@ -61,6 +63,7 @@ export function DashboardOverview({
       label: 'Generated Articles',
       value: articles.length,
       badge: 'Ready for Review',
+      cardBg: 'bg-violet-100',
       accent: 'bg-[var(--chart-5)] text-black',
       icon: CheckCircle,
       targetTab: 'articles',
@@ -69,6 +72,7 @@ export function DashboardOverview({
       label: 'Published Posts',
       value: logs.length,
       badge: 'Dispatched',
+      cardBg: 'bg-emerald-100',
       accent: 'bg-[var(--chart-4)] text-black',
       icon: Send,
       targetTab: 'logs',
@@ -83,7 +87,7 @@ export function DashboardOverview({
         {stats.map((stat) => {
           const Icon = stat.icon
           return (
-            <Card key={stat.label} className="bg-secondary-background">
+            <Card key={stat.label} className={stat.cardBg}>
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between gap-2">
                   <CardDescription className="font-bold uppercase">
