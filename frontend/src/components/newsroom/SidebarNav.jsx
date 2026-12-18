@@ -12,7 +12,7 @@ export function SidebarNav({
   onRefresh,
 }) {
   return (
-    <aside className="flex w-full flex-col justify-between gap-4 border-b-2 border-border bg-secondary-background p-5 md:w-72 md:shrink-0 md:border-r-2 md:border-b-0">
+    <aside className="sticky top-0 z-30 flex w-full flex-col justify-between gap-4 border-b-2 border-border bg-secondary-background p-5 md:h-screen md:w-72 md:shrink-0 md:overflow-y-auto md:border-r-2 md:border-b-0">
       <div>
         <div className="mb-4 border-b-2 border-border pb-4">
           <div className="flex items-center justify-between gap-2">
