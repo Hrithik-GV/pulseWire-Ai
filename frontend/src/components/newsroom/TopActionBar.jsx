@@ -1,5 +1,7 @@
 import { AlertTriangle, Play, RefreshCw } from 'lucide-react'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 import { NAV_TABS } from '@/lib/newsroom'
 
 export function TopActionBar({
@@ -18,6 +20,9 @@ export function TopActionBar({
     <div className="mb-8 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-border pb-5">
         <div>
+          <p className="text-xs font-black tracking-wider uppercase opacity-70">
+            Editorial Control Center
+          </p>
           <h2 className="text-3xl font-black tracking-tight capitalize">
             {activeLabel}
           </h2>
@@ -42,30 +47,30 @@ export function TopActionBar({
             disabled={isRunningWorkflow}
             className="gap-2"
           >
-            <Play size={16} />
+            {isRunningWorkflow ? <Spinner /> : <Play size={16} />}
             {isRunningWorkflow ? 'Starting Agents...' : 'Run AI Newsroom'}
           </Button>
         </div>
       </div>
 
       {syncError && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-base border-2 border-border bg-red-200 px-4 py-3 text-sm font-bold text-black shadow-shadow"
-        >
-          <div className="flex items-center gap-2">
-            <AlertTriangle size={16} className="shrink-0" />
-            <span>Backend sync issue: {syncError}</span>
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            variant="neutral"
-            onClick={onRetrySync}
-          >
-            Retry
-          </Button>
-        </div>
+        <Alert className="bg-[var(--chart-2)] text-white">
+          <AlertTriangle className="size-4" />
+          <AlertTitle className="font-black uppercase">
+            Backend Sync Issue
+          </AlertTitle>
+          <AlertDescription className="flex w-full flex-wrap items-center justify-between gap-3 text-white">
+            <span>{syncError}</span>
+            <Button
+              type="button"
+              size="xs"
+              variant="neutral"
+              onClick={onRetrySync}
+            >
+              Retry Sync
+            </Button>
+          </AlertDescription>
+        </Alert>
       )}
     </div>
   )

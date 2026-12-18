@@ -21,6 +21,7 @@ export function useNewsroomData({ onWorkflowStarted } = {}) {
 
   const [isInitialLoading, setIsInitialLoading] = useState(true)
   const [syncError, setSyncError] = useState(null)
+  const [lastSyncedAt, setLastSyncedAt] = useState(null)
 
   const [isFetchingNews, setIsFetchingNews] = useState(false)
   const [isRunningWorkflow, setIsRunningWorkflow] = useState(false)
@@ -73,6 +74,7 @@ export function useNewsroomData({ onWorkflowStarted } = {}) {
         )
       } else {
         setSyncError(null)
+        setLastSyncedAt(new Date().toISOString())
       }
     } catch (err) {
       if (axios.isCancel(err) || !isMountedRef.current || seq !== requestSeqRef.current) {
@@ -208,6 +210,7 @@ export function useNewsroomData({ onWorkflowStarted } = {}) {
     logs,
     isInitialLoading,
     syncError,
+    lastSyncedAt,
     isFetchingNews,
     isRunningWorkflow,
     isPublishing: (workflowId) => publishingIds.has(workflowId),

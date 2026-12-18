@@ -157,3 +157,25 @@ export function getPublishFeedback(responseData) {
     description: details,
   }
 }
+
+const STATUS_BADGE_CLASSES = {
+  completed: 'bg-[var(--chart-4)] text-black',
+  published: 'bg-[var(--chart-4)] text-black',
+  verified: 'bg-[var(--chart-4)] text-black',
+  processed: 'bg-[var(--chart-4)] text-black',
+  running: 'bg-[var(--chart-3)] text-black',
+  queued: 'bg-[var(--chart-3)] text-black',
+  collected: 'bg-[var(--chart-3)] text-black',
+  skipped: 'bg-[var(--chart-3)] text-black',
+  partially_verified: 'bg-[var(--chart-3)] text-black',
+  failed: 'bg-[var(--chart-2)] text-white',
+}
+
+/**
+ * Maps workflow, article, or channel status values to Neo-Brutalism accent classes.
+ */
+export function getStatusBadgeClass(status) {
+  if (!status || typeof status !== 'string') return ''
+  const normalized = status.trim().toLowerCase().replace(/\s+/g, '_')
+  return STATUS_BADGE_CLASSES[normalized] || ''
+}

@@ -23,6 +23,7 @@ function NewsroomDashboard() {
     logs,
     isInitialLoading,
     syncError,
+    lastSyncedAt,
     isFetchingNews,
     isRunningWorkflow,
     isPublishing,
@@ -32,9 +33,23 @@ function NewsroomDashboard() {
     handlePublish,
   } = useNewsroomData({ onWorkflowStarted: handleWorkflowStarted })
 
+  const navCounts = {
+    news: news.length,
+    workflows: workflows.length,
+    articles: articles.length,
+    logs: logs.length,
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground md:flex-row">
-      <SidebarNav activeTab={activeTab} onSelectTab={setActiveTab} />
+      <SidebarNav
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        counts={navCounts}
+        syncError={syncError}
+        lastSyncedAt={lastSyncedAt}
+        onRefresh={refreshData}
+      />
 
       <main className="flex-1 overflow-y-auto p-6 md:p-8">
         <TopActionBar
@@ -49,10 +64,11 @@ function NewsroomDashboard() {
 
         {activeTab === 'dashboard' && (
           <DashboardOverview
-            newsCount={news.length}
-            workflowsCount={workflows.length}
-            articlesCount={articles.length}
-            logsCount={logs.length}
+            news={news}
+            workflows={workflows}
+            articles={articles}
+            logs={logs}
+            onSelectTab={setActiveTab}
           />
         )}
 
